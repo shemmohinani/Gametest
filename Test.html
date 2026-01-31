@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>💘 A Tiny Valentine Game</title>
+  <style>
+    :root { --bg: #0f1220; --card:#171a2b; --text:#f3f4ff; --muted:#b7b9d6; --accent:#ff4d7d; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 20% 10%, #2a1b3d 0%, transparent 55%),
+                  radial-gradient(1000px 700px at 80% 90%, #1b3d2a 0%, transparent 55%),
+                  var(--bg);
+      color: var(--text);
+      padding: 18px;
+    }
+    .app {
+      width: min(540px, 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 24px 70px rgba(0,0,0,0.45);
+      position: relative;
+      overflow: hidden;
+    }
+    .title { font-size: 20px; font-weight: 800; margin: 0 0 6px; }
+    .subtitle { margin: 0 0 14px; color: var(--muted); line-height: 1.35; }
+    .card {
+      background: rgba(0,0,0,0.22);
+      border: 1px solid rgba(255,255,255,0.10);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      appearance: none; border: 0;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform .06s ease, background .2s ease;
+      flex: 1 1 160px;
+    }
+    button:hover { background: rgba(255,255,255,0.12); }
+    button:active { transform: translateY(1px) scale(0.99); }
+    .primary { background: linear-gradient(135deg, #ff4d7d, #ff7a4d); color: #0f1220; }
+    .primary:hover { background: linear-gradient(135deg, #ff5f8b, #ff8b5f); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.10);
+      color: var(--muted);
+      font-weight: 700;
+      font-size: 13px;
+    }
+    .status {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      margin: 0 0 12px;
+    }
+    .hearts { letter-spacing: 2px; }
+    .input {
+      width: 100%;
+      padding: 12px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(0,0,0,0.18);
+      color: var(--text);
+      font-size: 16px;
+      outline: none;
+    }
+    .input::placeholder { color: rgba(243,244,255,0.45); }
+    .hint { margin-top: 10px; color: var(--muted); font-size: 14px; }
+    .tiny { font-size: 13px; color: var(--muted); }
+    .sparkle {
+      position: absolute; inset: -120px -120px auto auto;
+      width: 260px; height: 260px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,77,125,.35), transparent 60%);
+      filter: blur(0px);
+      pointer-events: none;
+      transform: rotate(25deg);
+    }
+    .footer {
+      margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      color: rgba(243,244,255,0.55);
+      font-size: 12px;
+    }
+    a { color: rgba(255,255,255,0.75); }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="Valentine mini game">
+    <div class="sparkle"></div>
+
+    <h1 class="title">💘 Tiny Valentine Quest</h1>
+    <p class="subtitle" id="sub">
+      Collect <b>3 hearts</b> to unlock a secret message.
+    </p>
+
+    <div class="status">
+      <span class="pill">Progress: <span id="progress">0</span>/3</span>
+      <span class="pill hearts" id="hearts">♡ ♡ ♡</span>
+    </div>
+
+    <div class="card" id="screen"></div>
+
+    <div class="footer">
+      <span id="footerText">Made with questionable levels of affection.</span>
+      <button id="resetBtn" style="flex:0 0 auto; padding:10px 12px; border-radius:12px;">Restart</button>
+    </div>
+  </div>
+
+<script>
+/*
+  Customize these 3 things:
+  1) HER_NAME
+  2) YOUR_NAME
+  3) OPTIONAL: the date / plan in the final message
+*/
+const HER_NAME = "Ty";        // change to her name
+const YOUR_NAME = "Shem";       // change to your name
+const PLAN_TEXT = "Feb 13";     // change to a plan like "Friday night" or "Feb 14 at 7"
+
+const state = {
+  hearts: 0,
+  stage: "start",
+  code: []
+};
+
+const $ = (id) => document.getElementById(id);
+
+function setHearts(n) {
+  state.hearts = n;
+  $("progress").textContent = String(n);
+  $("hearts").textContent = (n >= 1 ? "♥" : "♡") + " " + (n >= 2 ? "♥" : "♡") + " " + (n >= 3 ? "♥" : "♡");
+}
+
+function mount(html) {
+  $("screen").innerHTML = html;
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;" }[c]));
+}
+
+function nextStage(stage) {
+  state.stage = stage;
+  render();
+}
+
+function addHeart() {
+  if (state.hearts < 3) setHearts(state.hearts + 1);
+}
+
+function render() {
+  const h = state.hearts;
+
+  if (state.stage === "start") {
+    mount(`
+      <p style="margin-top:0"><b>Hi ${escapeHtml(HER_NAME)} 💖</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        This is a tiny game made just for you.
+        Win by collecting 3 hearts. Ready?
+      </p>
+      <div class="row">
+        <button class="primary" onclick="nextStage('tap')">Start the game</button>
+        <button onclick="nextStage('about')">What is this?</button>
+      </div>
+      <p class="hint tiny">Tip: This works best on your phone.</p>
+    `);
+    return;
+  }
+
+  if (state.stage === "about") {
+    mount(`
+      <p style="margin-top:0"><b>How it works</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        There are 3 mini challenges. Each win earns a heart.
+        Collect all 3 to unlock a secret message from ${escapeHtml(YOUR_NAME)}.
+      </p>
+      <div class="row">
+        <button class="primary" onclick="nextStage('tap')">Ok, let's go</button>
+        <button onclick="nextStage('start')">Back</button>
+      </div>
+    `);
+    return;
+  }
+
+  // Stage 1: Tap challenge (quick and cute)
+  if (state.stage === "tap") {
+    mount(`
+      <p style="margin-top:0"><b>Challenge 1: Heart Catch</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        Tap the heart <b>7 times</b> to catch it.
+      </p>
+      <div class="card" style="text-align:center; background: rgba(0,0,0,0.10);">
+        <div id="tapHeart" style="font-size:64px; cursor:pointer; user-select:none;">♥</div>
+        <div class="pill" style="margin-top:10px; justify-content:center;">
+          Taps: <span id="taps">0</span>/7
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <button onclick="nextStage('riddle')">Skip (allowed)</button>
+      </div>
+      <p class="hint tiny">Yes, I am counting taps.</p>
+    `);
+
+    let taps = 0;
+    const heart = $("tapHeart");
+    const tapCounter = $("taps");
+    heart.onclick = () => {
+      taps++;
+      tapCounter.textContent = String(taps);
+      heart.style.transform = `scale(${1 + Math.min(taps, 7) * 0.03}) rotate(${(taps % 2 ? -4 : 4)}deg)`;
+      if (taps >= 7) {
+        addHeart();
+        nextStage("riddle");
+      }
+    };
+    return;
+  }
+
+  // Stage 2: Riddle (you can customize the answer)
+  if (state.stage === "riddle") {
+    mount(`
+      <p style="margin-top:0"><b>Challenge 2: Tiny Riddle</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        What’s something that gets bigger the more you share it?
+      </p>
+
+      <input class="input" id="answer" placeholder="Type your answer..." autocomplete="off" />
+      <div class="row" style="margin-top:12px;">
+        <button class="primary" id="checkBtn">Check</button>
+        <button onclick="nextStage('memory')">Skip (still cute)</button>
+      </div>
+      <p class="hint" id="riddleHint"></p>
+      <p class="hint tiny">Common answers: love, happiness, kindness, joy.</p>
+    `);
+
+    const acceptable = ["love", "happiness", "kindness", "joy"];
+    $("checkBtn").onclick = () => {
+      const val = $("answer").value.trim().toLowerCase();
+      if (!val) {
+        $("riddleHint").textContent = "Try an answer 😄";
+        return;
+      }
+      if (acceptable.includes(val)) {
+        $("riddleHint").textContent = "Correct! Heart earned 💘";
+        addHeart();
+        setTimeout(() => nextStage("memory"), 550);
+      } else {
+        $("riddleHint").textContent = "Close. Think of something warm and positive.";
+      }
+    };
+    return;
+  }
+
+  // Stage 3: “Memory” question (you can customize to your relationship)
+  if (state.stage === "memory") {
+    mount(`
+      <p style="margin-top:0"><b>Challenge 3: The Sweet One</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        Pick the option that feels most true:
+      </p>
+      <div class="row">
+        <button class="primary" onclick="winMemory('A')">A) You make my days better</button>
+        <button class="primary" onclick="winMemory('B')">B) You are my favourite person</button>
+        <button class="primary" onclick="winMemory('C')">C) I feel lucky to have you</button>
+      </div>
+      <p class="hint tiny">There is no wrong answer. I am emotionally invested though.</p>
+    `);
+    return;
+  }
+
+  if (state.stage === "final") {
+    mount(`
+      <p style="margin-top:0"><b>Unlocked 🎉</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        ${escapeHtml(HER_NAME)}, will you be my Valentine?
+      </p>
+
+      <div class="card" style="background: rgba(0,0,0,0.10);">
+        <p style="margin-top:0">
+          I want to take you out on <b>${escapeHtml(PLAN_TEXT)}</b> 💖
+        </p>
+        <div class="row">
+          <button class="primary" onclick="yes()">Yes</button>
+          <button onclick="yes()">Obviously yes</button>
+        </div>
+      </div>
+
+      <p class="hint" id="finalHint"></p>
+      <p class="hint tiny">From ${escapeHtml(YOUR_NAME)}.</p>
+    `);
+    return;
+  }
+
+  if (state.stage === "yay") {
+    mount(`
+      <p style="margin-top:0"><b>LET'S GO 🥰</b></p>
+      <p style="color: var(--muted); line-height:1.4">
+        Screenshot this and send it to me: <b>"I said yes 💘"</b>
+      </p>
+      <div class="row">
+        <button class="primary" onclick="confetti()">One more thing</button>
+        <button onclick="nextStage('final')">Back</button>
+      </div>
+      <p class="hint tiny" id="confettiText"></p>
+    `);
+    return;
+  }
+}
+
+function winMemory(choice) {
+  addHeart();
+  // If she skipped earlier, make sure she can still reach 3 hearts:
+  if (state.hearts < 3) setHearts(3);
+  nextStage("final");
+}
+
+function yes() {
+  if ($("finalHint")) {
+    $("finalHint").textContent = "Best answer 😌💘";
+  }
+  setTimeout(() => nextStage("yay"), 650);
+}
+
+function confetti() {
+  const txt = $("confettiText");
+  if (!txt) return;
+  const emojis = ["💘","✨","🎉","💖","🥰","🌹","😍"];
+  let line = "";
+  for (let i = 0; i < 40; i++) line += emojis[Math.floor(Math.random() * emojis.length)];
+  txt.textContent = line;
+}
+
+$("resetBtn").addEventListener("click", () => {
+  setHearts(0);
+  nextStage("start");
+});
+
+setHearts(0);
+render();
+</script>
+</body>
+</html>
